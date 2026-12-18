@@ -16,7 +16,7 @@
 
 ## Review
 
-The changes already exist locally. This is a read-only review: inspect the diff and report findings — do not create, edit, move, or delete any files. Review the diff using `gh pr diff {PR_NUMBER}`, focusing on:
+The changes already exist locally. This is a read-only review: inspect the diff and report findings — do not create, edit, move, or delete any files in the repo. Code that tests a finding or a proposed fix goes in a scratch directory outside it. Review the diff using `gh pr diff {PR_NUMBER}`, focusing on:
 
 ### What to review
 
@@ -55,13 +55,14 @@ The changes already exist locally. This is a read-only review: inspect the diff 
 
 - Flag uncertainty about **intent or scope** explicitly rather than asking the author to explain it.
 - Uncertainty about an **objective fact** (type name, signature, endpoint, parameter, return value, behavior) is not a finding yet — resolve it against an authoritative source first. If the source that would settle it isn't reachable in the workspace, ask the user to make it available before downgrading the item to "needs author input."
+- **Prove a fix before proposing it.** A real problem doesn't make the first fix for it right. List every environment the changed line reaches (each SDK or framework, native and web, with and without optional setup, development and production, strict types), then run it, type-check it, or cite the source lines that settle it for each one. Check what the fix drops compared with the code it replaces. If any environment is unproven, report the problem without a fix.
 - Raise nitpicks only when they're relevant issues within reason.
 - Improvement-oriented findings (caching, query efficiency, error handling, framework features, duplication, accessibility) are usually `suggestion` or `nit`, not `bug` — raise them when they're clearly worth the change and let the author decide. Apply the same overkill filter: skip churn that isn't worth it.
 
 ## Output
 
 - Provide a succinct summary of general code quality.
-- Present identified issues in a list with: index (1, 2, etc.), file, line number(s), severity (bug, suggestion, nit), code, issue, and potential solution(s) in the following format:
+- Present identified issues in a list with: index (1, 2, etc.), file, line number(s), severity (bug, suggestion, nit), code, issue, proven solution(s), and proof in the following format:
 
   1. {issue title}
   File: {relative path to file}
@@ -69,7 +70,8 @@ The changes already exist locally. This is a read-only review: inspect the diff 
   Severity: {bug, suggestion, nit}
   Code: {relevant code snippet}
   Issue: {issue summary}
-  Solutions: {potential solutions}
+  Solutions: {proven fix, or "none proven"}
+  Proof: {environments checked, and the run, type check, or source lines for each}
 
   ---
 
@@ -82,7 +84,7 @@ The changes already exist locally. This is a read-only review: inspect the diff 
   Scope: {repository | CI: <check name> | branch}
   Severity: {bug, suggestion, nit}
   Detail: {what's wrong — e.g., failing check name + `link`, or "branch is BEHIND base `main`"}
-  Solutions: {potential solutions — e.g., investigate the failing check, run `/co-merge`}
+  Solutions: {next step — e.g., investigate the failing check, run `/co-merge`}
 
 - A finding that confirms a bot reviewer's comment adds one field to the standard format, naming the stream so posting routes it correctly. For an inline thread root:
 
