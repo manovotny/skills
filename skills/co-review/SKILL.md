@@ -83,6 +83,13 @@ If Codex fails (non-zero exit, empty response, timeout), continue with Claude's 
   - `[Needs author input]`: intent- or scope-dependent.
   - `[Unverifiable — needs access to <source>]`: an objective claim blocked on a missing authoritative source.
 - **Synthesis gate — verify or request, don't punt.** No finding may be marked `[Needs author input]` or left as flagged uncertainty on an objectively-checkable fact when an authoritative source is reachable or could be requested. If the source is reachable, verify against it. If it's missing, request it and mark the item `[Unverifiable — needs access to <source>]` so it stays visible instead of silently becoming an author question. Only genuinely intent- or scope-dependent items belong in `[Needs author input]`.
+- **Proof gate: prove a fix or don't suggest it.** Comments post under the user's name, so a suggestion that turns out wrong costs the user credibility and the author a round of rework. Finding a real problem doesn't prove the fix for it. Before any issue carries a fix:
+  1. **List where the fix lands.** Name every environment the changed line reaches: each SDK or framework the page or package serves, native and web, with and without optional setup (a router, a provider), development and production, and strict types. The fix has to hold in all of them, not only the one that exposed the problem.
+  2. **Prove it in each one.** Run it, type-check it, render it, or cite the source lines that settle it. Use a scratch directory outside the repo for test code. Precedent elsewhere in the docs, memory, and "should work" aren't proof.
+  3. **Compare it with what it replaces.** Check what the author's version did that the fix drops, such as a type cast, a link, or a case it handled.
+  4. **Mark the result.** Each issue gets a `Proof:` line saying what was checked and where. If any environment is unproven, remove the fix and mark the issue `[Problem only]`.
+
+  Wording and formatting fixes need a true sentence, not a test run. Check each factual claim in the rewrite against source.
 - **Voice gate — the user never has to run `/co-write check` after a co-review.** When the diff touches repo prose, the issue list carries the voice sweep from review-prompt.md's Content item, as findings or as its explicit "passes" line. A sweep counts only when it lists the changed prose files it read in full, with a result for each. A few voice nits from Codex, or a keyword grep, don't count. Run the sweep yourself on any changed prose file no pass covered before presenting. Every violation stays in the list; don't demote small ones to Dismissed or to a "smaller misses I'd leave alone" aside.
 
 **Who wrote the PR.** Before presenting, place the author. It decides how far the direct fix flow can go:
@@ -92,6 +99,18 @@ If Codex fails (non-zero exit, empty response, timeout), continue with Claude's 
 - **The user:** use `co-fix` for your own PRs, not this skill.
 
 When you present the issue list, say which one applies, e.g. "The author is a teammate, so only the 3 quick fixes are eligible for a direct push."
+
+**Step 3b — Have Codex try to break the fixes.** Codex reviewing the diff doesn't count as checking our fixes, because it never saw them. Once the issue list is final, resume its session with every proposed fix that changes code, behavior, links, or a technical claim, quoted exactly as it would be posted:
+
+```bash
+cat <<'CO_REVIEW_EOF' | codex exec resume <session_id> --dangerously-bypass-approvals-and-sandbox -
+Try to prove these proposed fixes wrong. For each one, list every environment it reaches and answer HOLDS, WRONG, or UNPROVEN, with evidence: source lines, a type check, or a run. Say what it drops compared with the code it replaces. Do not edit tracked files or post anything. Put scratch files outside the repo.
+
+[PROPOSED FIXES, WITH FILE AND LINE]
+CO_REVIEW_EOF
+```
+
+Correct or remove anything that comes back WRONG or UNPROVEN, and send a corrected fix through again. If Codex is unavailable, only fixes Claude proved directly stay. Present the list only after this step.
 
 **Step 4 — Present and prompt.**
 
@@ -104,7 +123,11 @@ Review complete. N issues found.
 4. Let me adjust (tell me what to change)
 ```
 
+Include each issue's `Proof:` line, and say which issues are `[Problem only]`.
+
 Do not post anything or make any changes until the user chooses.
+
+**Post what was proven.** A suggestion block, snippet, or recommendation written or changed after the user chooses hasn't been through the proof gate. Run it through Steps 3 and 3b before posting. If it fails or changes the recommendation, show the user first.
 
 **Step 5 — Act on the choice.**
 
@@ -238,6 +261,7 @@ Both check:
 - Which previously flagged issues were addressed
 - Which remain unresolved
 - Any new concerns introduced by the changes
+- Whether our own earlier suggestions hold up in the author's implementation
 - Any bot reviewer comment whose `(stream, id, updated_at)` revision hasn't been answered yet — new comments and in-place revisions both qualify — triaged and answered per "Bot reviewer thread replies"; unchanged revisions stay untouched
 
 **Step 3 — Synthesize.** Produce a categorized breakdown:
@@ -247,7 +271,9 @@ Both check:
 - **New** — new concerns found
 - **Dismissed** — carried forward, updated only if needed
 
-**Proactively flag** each unresolved and new issue, same as initial review: `[Quick fix]`, `[Comment — learning]`, `[Needs author input]`, or `[Unverifiable — needs access to <source>]`. The synthesis gate still applies: verify objective claims against a reachable source, or request a missing one — don't punt them to the author. So does the voice gate: changed prose in the new commits gets the full sweep.
+**Proactively flag** each unresolved and new issue, same as initial review: `[Quick fix]`, `[Comment — learning]`, `[Needs author input]`, or `[Unverifiable — needs access to <source>]`. The synthesis gate still applies: verify objective claims against a reachable source, or request a missing one — don't punt them to the author. So does the voice gate: changed prose in the new commits gets the full sweep. The proof gate and Step 3b apply to every fix in the re-review too.
+
+**If one of our earlier suggestions was wrong, stop and tell the user before drafting a comment about it.** Say what we suggested, what's wrong, and the proven correction. The user decides how to handle it. Never post a walk-back on your own.
 
 **Step 4 — Present and prompt.**
 
@@ -301,6 +327,7 @@ When a comment is marked `[Quick fix]` and the fix is a small, self-contained co
 - The suggestion replaces the exact lines covered by the comment's line range. If the comment targets a single line, the suggestion replaces that one line. If it targets a multi-line range (`start_line` to `line`), the suggestion replaces that entire range.
 - Preserve the original indentation exactly.
 - Only use suggestions for concrete, unambiguous fixes — not for design questions or alternatives that need discussion.
+- Only use suggestions for fixes that passed the proof gate. The author can apply one with a click, so it has to be right as written.
 - If the fix spans lines outside the comment's anchor range, don't force a suggestion — use a regular code snippet instead and explain what to change.
 
 ## Composing comments
@@ -327,6 +354,7 @@ Then, writing as if the user is speaking — first person, not Claude:
 - **Inquisitive, not demanding.** Raise the concern, offer the alternative, let the author decide.
 - When a fix is straightforward, use a GitHub suggestion block (see above) so the author can apply it directly.
 - When it's a design question, just raise the concern.
+- When the issue is `[Problem only]`, describe the problem and its evidence, then stop. Don't hint at a fix. "Maybe X?" still reads as a recommendation, and "I haven't tested this" doesn't make it safe to post.
 
 **Before/after — verbose to tight:**
 
